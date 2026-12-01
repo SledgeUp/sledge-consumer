@@ -1,5 +1,7 @@
 # Sledge consumer
 
+> **Archived on 2 Dec 2026.** This repository was split into [sledge-backend](https://github.com/SledgeUp/sledge-backend) (API, ledger, economics, chain adapters, shared contracts) and [sledge-frontend](https://github.com/SledgeUp/sledge-frontend) (the web app), with history. The Solana program is [sledge-svm](https://github.com/SledgeUp/sledge-svm), and the EVM contracts are [sledge-evm](https://github.com/SledgeUp/sledge-evm). Push new work there.
+
 The chain-neutral Sledge app: friend groups, rooms, teams and invites; native pari-mutuel pools and team competitions; collaborative parlays; receipts and recovery. Money moves through chain adapters behind shared ports. The Solana adapter is built on the [Sledge program](https://github.com/SledgeUp/sledge-svm), and the Base adapter (escrow plus Overtime parlays) follows the C0 architecture in `docs/consumer/engineer-a/c0/`.
 
 | Package | Owner | What it is |
