@@ -1,10 +1,12 @@
 import {
+  chainProof,
   createConsumerApi,
   economics,
   overtimeVenue,
   postgres,
   type Database,
 } from "@vertigo/consumer-api";
+import { solanaMarketsServer } from "../../../../lib/solana-server";
 import {
   configuredOrigin,
   verifiedIdentity,
@@ -66,18 +68,27 @@ async function handler(request: Request) {
       { status: 503, headers: { "Cache-Control": "private, no-store" } },
     );
   }
+  const solana = solanaMarketsServer();
+  const sandbox = process.env.CONSUMER_ENVIRONMENT === "sandbox";
   return createConsumerApi({
     db: database,
     practiceEnabled: process.env.CONSUMER_ENVIRONMENT === "sandbox",
     origin: configuredOrigin(),
     authenticate: verifiedIdentity,
     jobSecret: process.env.CONSUMER_JOB_SECRET,
-    // Sandbox only until the funded-release gate; testnet/live use their own adapters.
-    mountEconomics:
-      process.env.CONSUMER_ENVIRONMENT === "sandbox" ? econ.mount : undefined,
+    walletProof: chainProof,
+    // Engineer A: sandbox economics (credits) and Solana-settled pools share the hooks.
+    // Their routes do not overlap (/native-pools, /contests vs /pools, /markets).
+    mountEconomics: (app, db) => {
+      if (sandbox) econ.mount(app, db);
+      solana?.mount(app, db);
+    },
     drainJobs:
-      database && process.env.CONSUMER_ENVIRONMENT === "sandbox"
-        ? () => econ.drain(database!)
+      database && (sandbox || solana)
+        ? async () => ({
+            economics: sandbox ? await econ.drain(database!) : null,
+            solana: solana ? await solana.keeper() : null,
+          })
         : undefined,
   }).fetch(request);
 }
