@@ -61,7 +61,7 @@ export async function mobileWallet(): Promise<Provider> {
       chains: [84532],
       showQrModal: true,
       metadata: {
-        name: "Vertigo",
+        name: "Sledge",
         description: "Predict together",
         url: window.location.origin,
         icons: [],
@@ -82,7 +82,7 @@ export async function loginWallet(provider: Provider) {
   // Supabase verifies the EIP-4361 signature; a wallet connection alone is not login.
   const { error } = await auth.auth.signInWithWeb3({
     chain: "ethereum",
-    statement: "Sign in to Vertigo. This does not authorize any transaction.",
+    statement: "Sign in to Sledge. This does not authorize any transaction.",
     wallet: provider as never,
   });
   if (error) throw new Error(error.message);

@@ -28,6 +28,14 @@ import {
   PracticePreferences,
 } from "./practice";
 import { ParlayPanel, ParlayPredictions } from "./parlay";
+import { SledgePools, SledgeReceipts } from "./sledge";
+import {
+  discoverSolanaWallets,
+  linkSolanaWallet,
+  loginSolana,
+  solanaConfigured,
+  type SolanaSigner,
+} from "../lib/solana-wallet";
 import {
   discoverWallets,
   linkFundingWallet,
@@ -174,6 +182,8 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
     "login" | "wallet" | "create-group" | "edit-group" | null
   >(null);
   const [choices, setChoices] = useState<WalletChoice[]>([]);
+  const [solanaSigners, setSolanaSigners] = useState<SolanaSigner[]>([]);
+  useEffect(() => (solanaConfigured ? discoverSolanaWallets(setSolanaSigners) : undefined), []);
   const [busy, setBusy] = useState(false),
     [notice, setNotice] = useState<{
       kind: "error" | "success";
@@ -248,6 +258,11 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
       history.replaceState(null, "", location.pathname + location.search);
     }
     setInvite(sessionStorage.getItem("vertigo-invite"));
+    const sharedPool = hash.get("pool");
+    if (sharedPool && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(sharedPool)) {
+      sessionStorage.setItem("sledge-pool-link", sharedPool);
+      history.replaceState(null, "", location.pathname + location.search);
+    }
     const sharedRound = hash.get("practice");
     if (sharedRound && /^[a-f0-9-]{36}\.[a-f0-9-]{36}$/i.test(sharedRound)) {
       sessionStorage.setItem("vertigo-practice-link", sharedRound);
@@ -452,6 +467,22 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
       setNewInvite("");
       await refreshGroup(id);
     });
+  // A shared pool link (/pool/<address> -> #pool=<address>) opens that pool for group members.
+  useEffect(() => {
+    const address = sessionStorage.getItem("sledge-pool-link");
+    if (!profile || !address || !solanaConfigured) return;
+    sessionStorage.removeItem("sledge-pool-link");
+    void request<{ id: string; groupId: string }>("/markets/by-address/" + address)
+      .then(async (r) => {
+        sessionStorage.setItem("sledge-open-pool", r.id);
+        setTab("Groups");
+        await refreshGroup(r.groupId);
+      })
+      .catch(() =>
+        setNotice({ kind: "error", text: "Join the group to see this pool, or stake from the Blink." }),
+      );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile?.id]);
   const refreshCurrent = async () => {
     if (group) {
       await refreshGroup(group.id);
@@ -571,8 +602,8 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
     >
       <div className="app">
         <aside className="sidebar">
-          <a className="brand" href="/" aria-label="Vertigo home">
-            <span className="brand-symbol">V</span>vertigo<span>.</span>
+          <a className="brand" href="/" aria-label="Sledge home">
+            <span className="brand-symbol">S</span>sledge<span>.</span>
           </a>
           <p className="eyebrow side-label">Workspace</p>
           <nav aria-label="Main navigation">
@@ -617,11 +648,11 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
           <header className="topbar">
             <div className="mobile-brand">
               <b>
-                vertigo<span>.</span>
+                sledge<span>.</span>
               </b>
             </div>
             <div className="breadcrumb">
-              Vertigo <span>/</span>{" "}
+              Sledge <span>/</span>{" "}
               {tab === "Predictions" ? "My predictions" : tab}
             </div>
             <div className="top-actions">
@@ -984,6 +1015,13 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
                                 <span>Teams</span>
                               </div>
                             </div>
+                            {profile && (
+                              <SledgePools
+                                key={"sledge:" + profile.id + ":" + group.id}
+                                group={group}
+                                profile={profile}
+                              />
+                            )}
                             {profile && practiceEnabled && (
                               <PracticeGroup
                                 key={profile.id + ":" + group.id}
@@ -1621,6 +1659,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
                     </p>
                   </div>
                 </div>
+                {profile && <SledgeReceipts key={"sledge-r:" + profile.id} />}
                 {profile && practiceEnabled ? (
                   <>
                     <ParlayPredictions
@@ -1821,12 +1860,12 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
               </>
             )}
           </div>
-          <footer>Vertigo · Predict with friends</footer>
+          <footer>Sledge · Talk is cheap. Sledge with stakes.</footer>
         </main>
         {(modal === "login" || modal === "wallet") && (
           <Sheet
             title={
-              modal === "login" ? "Welcome to Vertigo" : "Link a funding wallet"
+              modal === "login" ? "Welcome to Sledge" : "Link a funding wallet"
             }
             onClose={() => setModal(null)}
           >
@@ -1859,6 +1898,40 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
                 <span className="google-mark">G</span> Continue with Google{" "}
                 <span>→</span>
               </button>
+            )}
+            {modal === "login" && solanaConfigured && (
+              <>
+                <div className="divider">Sign in with Solana</div>
+                {solanaSigners.map((signer) => (
+                  <button
+                    className="button login-button"
+                    key={"sol:" + signer.name}
+                    disabled={!authConfigured || busy}
+                    onClick={() =>
+                      void run(async () => {
+                        await loginSolana(signer);
+                        await refreshIdentity();
+                        // Second signature: verify this wallet for staking in group pools.
+                        await linkSolanaWallet().catch(() => undefined);
+                        setModal(null);
+                      }, "Signed in with Solana.")
+                    }
+                  >
+                    {signer.icon ? (
+                      <img src={signer.icon} alt="" width={20} height={20} />
+                    ) : (
+                      <span>◎</span>
+                    )}
+                    {signer.name}
+                    <span>→</span>
+                  </button>
+                ))}
+                {!solanaSigners.length && (
+                  <p className="muted small">
+                    No Solana wallet detected. Install Phantom or Solflare.
+                  </p>
+                )}
+              </>
             )}
             <div className="divider">Choose a wallet</div>
             {choices.map((w) => (

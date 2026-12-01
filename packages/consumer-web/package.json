@@ -10,10 +10,16 @@
     "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {
-    "@vertigo/consumer-api": "workspace:*",
-    "@vertigo/consumer-contracts": "workspace:*",
+    "@noble/curves": "1.9.7",
+    "@solana/wallet-standard-features": "1.5.0",
+    "@solana/web3.js": "1.99.0",
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.119.2",
+    "@vertigo/consumer-api": "workspace:*",
+    "@vertigo/consumer-contracts": "workspace:*",
+    "@wallet-standard/app": "1.1.1",
+    "@wallet-standard/base": "1.1.1",
+    "@wallet-standard/features": "1.1.1",
     "@walletconnect/ethereum-provider": "2.26.0",
     "next": "16.4.5",
     "react": "19.3.1",

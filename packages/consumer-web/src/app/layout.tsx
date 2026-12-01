@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 export const metadata: Metadata = {
-  title: "Vertigo",
+  title: "Sledge · Talk is cheap. Sledge with stakes.",
   description: "Make predictions with the people you know.",
   referrer: "no-referrer",
 };
